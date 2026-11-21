@@ -43,12 +43,6 @@ decision_speed: 11 # rad/s
 high_speed_delay_time: 0.030 # s
 low_speed_delay_time: 0.015 # s planner use this value
 
-#####-----shooter参数-----#####
-first_tolerance: 3 # 近距离射击容差，degree
-second_tolerance: 2 # 远距离射击容差，degree
-judge_distance: 2 #距离判断阈值
-auto_fire: true # 是否由自瞄控制射击
-
 camera_name: "hikrobot"
 exposure_ms: 13
 gain: 15.9
@@ -65,18 +59,10 @@ distort_coeffs: [-0.077974849423121703, 0.13247496615118545, -0.0009033664935107
 # 相机同理想情况的偏角: yaw-0.06 pitch-3.76 roll-0.15 degree
 R_camera2gimbal: [0.001226807608183611, -0.065516979500917213, 0.99785070042575463, -0.9999957008099265, -0.0027379821015214301, 0.0010496740807401891, 0.0026633258825257333, -0.99784769822407682, -0.065520056808242577]
 t_camera2gimbal: [0.15589980822952626, -0.081390359618099192, 0.034814506509918151]
-quaternion_canid: 0x100
-bullet_speed_canid: 0x101
-send_canid: 0xff
-can_interface: "can0"
 
 #####-----gimbal参数-----#####
 com_port: "/dev/gimbal"
 # com_port: "/dev/ttyACM0"
-yaw_kp: 0
-yaw_kd: 0
-pitch_kp: 0
-pitch_kd: 0
 
 #####-----planner-----#####
 fire_thresh: 0.0085
