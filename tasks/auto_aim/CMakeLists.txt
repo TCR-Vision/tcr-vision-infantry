@@ -14,8 +14,6 @@ add_library(auto_aim OBJECT
     tracker.cpp
     yolo.cpp
     yolos/yolov5.cpp
-    yolos/yolov8.cpp
-    yolos/yolo11.cpp
     planner/planner.cpp
 )
 
