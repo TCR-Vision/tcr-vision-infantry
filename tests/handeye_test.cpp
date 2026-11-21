@@ -9,7 +9,6 @@
 #include <opencv2/core/eigen.hpp>
 #include "io/gimbal/gimbal.hpp"
 #include "io/camera.hpp"
-#include "io/cboard.hpp"
 #include "tasks/auto_aim/solver.hpp"
 #include "tools/exiter.hpp"
 #include "tools/img_tools.hpp"
