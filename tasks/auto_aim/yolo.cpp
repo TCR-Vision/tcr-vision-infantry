@@ -1,5 +1,7 @@
 #include "yolo.hpp"
 
+#include "tools/yaml.hpp"
+
 #include <yaml-cpp/yaml.h>
 
 #include "yolos/yolo11.hpp"
@@ -10,7 +12,7 @@ namespace auto_aim
 {
 YOLO::YOLO(const std::string & config_path, bool debug)
 {
-  auto yaml = YAML::LoadFile(config_path);
+  auto yaml = tools::load(config_path, "auto_aim");
   auto yolo_name = yaml["yolo_name"].as<std::string>();
 
   if (yolo_name == "yolov8") {

@@ -4,12 +4,12 @@
 前哨站模型
 
 ## 本项目亮点
-- 无ROS依赖*，新同学无需学习ROS相关知识就能上手自瞄。
+- 无ROS依赖，新同学无需学习ROS相关知识就能上手自瞄。
 - 完整工作流，包含开发、编译、调试、部署全流程。
 - 模块化架构，包含各模块的功能说明、代码实现、以及独立的测试程序。
 - 我们提出了“轨迹视角下的自瞄理论”，并据此设计了“自瞄轨迹规划算法”。相比传统自瞄决策算法，该算法实现更简洁、调试更方便、效果更好，击杀时间仅需10s（300HP，14rad/s，2m）。该理论也为后续自瞄技术的改进提供了方向。
 
-*为实现哨兵“追击”功能，本项目预留了与导航通信的ROS接口。
+当前简化版不包含旧哨兵导航 ROS 接口。
 
 
 ## 1 功能介绍
@@ -57,16 +57,14 @@ IMU型号：使用C板内置BMI088作为IMU\
 
 ### 3.2 编译方式
 1. 安装依赖项：
-   - [MindVision SDK](https://mindvision.com.cn/category/software/sdk-installation-package/)或[HikRobot SDK](https://www.hikrobotics.com/cn2/source/support/software/MVS_STD_GML_V2.1.2_231116.zip)
+   - [HikRobot SDK](https://www.hikrobotics.com/cn2/source/support/software/MVS_STD_GML_V2.1.2_231116.zip)
    - [OpenVINO](https://docs.openvino.ai/2024/get-started/install-openvino/install-openvino-archive-linux.html)
-   - [Ceres](http://ceres-solver.org/installation.html)
    - 其余：
     ```bash
     sudo apt install -y \
         git \
         g++ \
         cmake \
-        can-utils \
         libopencv-dev \
         libfmt-dev \
         libeigen3-dev \
@@ -84,33 +82,12 @@ IMU型号：使用C板内置BMI088作为IMU\
     make -C build/ -j`nproc`
     ```
 
-3. 运行demo:
+3. 离线回放（在项目根目录运行）：
     ```bash
-    ./build/auto_aim_test
+    ./build/auto_aim_test assets/demo/demo --config-path=configs/demo.yaml
+    ./build/auto_buff_test records/buff --config-path=configs/demo.yaml
     ```
-
-4. 注册自启：
-    1. 确保已安装`screen`:
-        ```
-        sudo apt install screen
-        ```
-    2. 创建`.desktop`文件:
-        ```
-        mkdir ~/.config/autostart/
-        touch ~/.config/autostart/sp_vision.desktop
-        ```
-    3. 在该文件中写入:
-        ```
-        [Desktop Entry]
-        Type=Application
-        Exec=/home/rm/Desktop/sp_vision_25/autostart.sh
-        Name=sp_vision
-        ```
-        注: [Exec](https://specifications.freedesktop.org/desktop-entry-spec/desktop-entry-spec-latest.html)必须为绝对路径.
-    4. 确保`autostart.sh`有可执行权限:
-        ```
-        chmod +x autostart.sh
-        ```
+    自瞄默认素材为 `assets/demo/demo.avi` 和 `.txt`；大符示例中的 `records/buff.avi` 和 `.txt` 需自行准备。两者默认都读取 `configs/demo.yaml`，分别选择 `auto_aim`、`auto_buff` 分组。更换素材时，核对对应分组的相机内外参。大符的模型路径、`fire_gap_time` 和 `predict_time` 从运行配置补齐，需按素材调整。
 
 5. USB2CAN设置（可选）
     1. 创建`.rules`文件:
@@ -189,7 +166,6 @@ tcr_vision_infantry
 ├── calibration    // 标定相关程序
 │   ├── calibrate_camera.cpp             // 相机内参标定程序
 │   ├── calibrate_handeye.cpp            // 手眼标定程序
-│   ├── calibrate_robotworld_handeye.cpp // 手眼标定程序（同时计算标定板位置）
 │   └── capture.cpp                      // 相机标定数据采集程序
 ├── CMakeLists.txt // CMake配置文件
 ├── configs        // 每台机器人的YAML配置文件
@@ -203,30 +179,13 @@ tcr_vision_infantry
 │   │   └── ...
 │   ├── auto_buff      // 打符相关算法实现
 │   │   └── ...
-│   └── omniperception // 全向感知相关算法实现
-│   │   └── ...
 ├── tests
 │   ├── auto_aim_test.cpp         // 自瞄录制视频测试程序
 │   ├── auto_buff_test.cpp        // 打符录制视频测试程序
 │   ├── camera_detect_test.cpp    // 识别器测试程序（工业相机）
 │   ├── camera_test.cpp           // 相机测试程序
-│   ├── camera_thread_test.cpp    // 相机线程测试程序
-│   ├── cboard_test.cpp           // C板测试程序
-│   ├── detector_video_test.cpp   // 识别器测试程序（视频）
-│   ├── dm_test.cpp               // 达妙IMU测试程序
 │   ├── fire_test.cpp             // 开火测试程序
-│   ├── gimbal_response_test.cpp  // 云台响应测试程序
 │   ├── gimbal_test.cpp           // 云台通信测试程序
-│   ├── handeye_test.cpp          // 手眼标定测试程序
-│   ├── minimum_vision_system.cpp // 最小视觉系统测试程序
-│   ├── multi_usbcamera_test.cpp  // 多USB摄像头测试程序
-│   ├── planner_test_offline.cpp  // 规划器测试程序（离线）
-│   ├── planner_test.cpp          // 规划器测试程序（实车）
-│   ├── publish_test.cpp          // ROS发送测试程序
-│   ├── subscribe_test.cpp        // ROS接收测试程序
-│   ├── topic_loop_test.cpp       // ROS话题循环测试程序
-│   ├── usbcamera_detect_test.cpp // 识别器测试程序（USB相机）
-│   ├── usbcamera_test.cpp        // USB相机测试程序
 │   └── ...
 └── tools          // 工具层，见3.4软件架构
     ├── crc.hpp                    // CRC校验

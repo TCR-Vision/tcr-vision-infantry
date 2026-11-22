@@ -1,5 +1,7 @@
 #include "yolov8.hpp"
 
+#include "tools/yaml.hpp"
+
 #include <fmt/chrono.h>
 #include <omp.h>
 #include <yaml-cpp/yaml.h>
@@ -17,7 +19,7 @@ namespace auto_aim
 YOLOV8::YOLOV8(const std::string & config_path, bool debug)
 : classifier_(config_path), detector_(config_path), debug_(debug)
 {
-  auto yaml = YAML::LoadFile(config_path);
+  auto yaml = tools::load(config_path, "auto_aim");
 
   model_path_ = yaml["yolov8_model_path"].as<std::string>();
   device_ = yaml["device"].as<std::string>();
@@ -269,7 +271,7 @@ cv::Mat YOLOV8::get_pattern(const cv::Mat & bgr_img, const Armor & armor) const
 void YOLOV8::save(const Armor & armor) const
 {
   auto file_name = fmt::format("{:%Y-%m-%d_%H-%M-%S}", std::chrono::system_clock::now());
-  auto img_path = fmt::format("{}/{}_{}.jpg", save_path_, armor.name, file_name);
+  auto img_path = fmt::format("{}/{}_{}.jpg", save_path_, static_cast<int>(armor.name), file_name);
   cv::imwrite(img_path, armor.pattern);
 }
 

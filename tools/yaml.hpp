@@ -7,10 +7,19 @@
 
 namespace tools
 {
-inline YAML::Node load(const std::string & path)
+// Replay configs group parameters by task; flat runtime configs remain supported.
+inline YAML::Node load(const std::string & path, const std::string & section = "")
 {
   try {
-    return YAML::LoadFile(path);
+    auto yaml = YAML::LoadFile(path);
+    if (!section.empty() && yaml[section]) {
+      if (!yaml[section].IsMap()) {
+        logger()->error("[YAML] {} must be a map in {}", section, path);
+        exit(1);
+      }
+      return yaml[section];
+    }
+    return yaml;
   } catch (const YAML::BadFile & e) {
     logger()->error("[YAML] Failed to load file: {}", e.what());
     exit(1);

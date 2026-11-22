@@ -1,12 +1,14 @@
 #include "yolo11_buff.hpp"
 
+#include "tools/yaml.hpp"
+
 const double ConfidenceThreshold = 0.7f;
 const double IouThreshold = 0.4f;
 namespace auto_buff
 {
 YOLO11_BUFF::YOLO11_BUFF(const std::string & config)
 {
-  auto yaml = YAML::LoadFile(config);
+  auto yaml = tools::load(config, "auto_buff");
   std::string model_path = yaml["model"].as<std::string>();
   model = core.read_model(model_path);
   // printInputAndOutputsInfo(*model);  // 打印模型信息

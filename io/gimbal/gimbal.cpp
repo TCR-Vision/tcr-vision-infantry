@@ -14,6 +14,11 @@ Gimbal::Gimbal(const std::string & config_path)
 
   try {
     serial_.setPort(com_port);
+    if (yaml["serial_baudrate"]) {
+      serial_.setBaudrate(yaml["serial_baudrate"].as<uint32_t>());
+    }
+    auto timeout = serial::Timeout::simpleTimeout(100);
+    serial_.setTimeout(timeout);
     serial_.open();
   } catch (const std::exception & e) {
     tools::logger()->error("[Gimbal] Failed to open serial: {}", e.what());
@@ -140,7 +145,7 @@ void Gimbal::read_thread()
       reconnect();
       continue;
     }
-    sleep(0.00001);
+    std::this_thread::sleep_for(std::chrono::microseconds(10));
     if (!read_test(reinterpret_cast<uint8_t *>(&rx_data_), sizeof(rx_data_.head))) {
       error_count++;
       continue;

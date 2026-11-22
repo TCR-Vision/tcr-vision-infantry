@@ -1,12 +1,14 @@
 #include "classifier.hpp"
 
+#include "tools/yaml.hpp"
+
 #include <yaml-cpp/yaml.h>
 
 namespace auto_aim
 {
 Classifier::Classifier(const std::string & config_path)
 {
-  auto yaml = YAML::LoadFile(config_path);
+  auto yaml = tools::load(config_path, "auto_aim");
   auto model = yaml["classify_model"].as<std::string>();
   net_ = cv::dnn::readNetFromONNX(model);
   auto ovmodel = core_.read_model(model);

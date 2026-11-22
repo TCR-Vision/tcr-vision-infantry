@@ -1,5 +1,7 @@
 #include "yolo11.hpp"
 
+#include "tools/yaml.hpp"
+
 #include <fmt/chrono.h>
 #include <yaml-cpp/yaml.h>
 
@@ -13,7 +15,7 @@ namespace auto_aim
 YOLO11::YOLO11(const std::string & config_path, bool debug)
 : debug_(debug), detector_(config_path, false)
 {
-  auto yaml = YAML::LoadFile(config_path);
+  auto yaml = tools::load(config_path, "auto_aim");
 
   model_path_ = yaml["yolo11_model_path"].as<std::string>();
   device_ = yaml["device"].as<std::string>();
@@ -258,7 +260,7 @@ void YOLO11::draw_detections(
 void YOLO11::save(const Armor & armor) const
 {
   auto file_name = fmt::format("{:%Y-%m-%d_%H-%M-%S}", std::chrono::system_clock::now());
-  auto img_path = fmt::format("{}/{}_{}.jpg", save_path_, armor.name, file_name);
+  auto img_path = fmt::format("{}/{}_{}.jpg", save_path_, static_cast<int>(armor.name), file_name);
   cv::imwrite(img_path, tmp_img_);
 }
 

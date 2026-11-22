@@ -12,7 +12,7 @@ namespace auto_aim
 {
 Planner::Planner(const std::string & config_path)
 {
-  auto yaml = tools::load(config_path);
+  auto yaml = tools::load(config_path, "auto_aim");
   yaw_offset_ = tools::read<double>(yaml, "yaw_offset") / 57.3;
   pitch_offset_ = tools::read<double>(yaml, "pitch_offset") / 57.3;
   fire_thresh_ = tools::read<double>(yaml, "fire_thresh");
@@ -109,7 +109,7 @@ Plan Planner::plan(std::optional<Target> target, double bullet_speed)
 
 void Planner::setup_yaw_solver(const std::string & config_path)
 {
-  auto yaml = tools::load(config_path);
+  auto yaml = tools::load(config_path, "auto_aim");
   auto max_yaw_acc = tools::read<double>(yaml, "max_yaw_acc");
   auto Q_yaw = tools::read<std::vector<double>>(yaml, "Q_yaw");
   auto R_yaw = tools::read<std::vector<double>>(yaml, "R_yaw");
@@ -132,7 +132,7 @@ void Planner::setup_yaw_solver(const std::string & config_path)
 
 void Planner::setup_pitch_solver(const std::string & config_path)
 {
-  auto yaml = tools::load(config_path);
+  auto yaml = tools::load(config_path, "auto_aim");
   auto max_pitch_acc = tools::read<double>(yaml, "max_pitch_acc");
   auto Q_pitch = tools::read<std::vector<double>>(yaml, "Q_pitch");
   auto R_pitch = tools::read<std::vector<double>>(yaml, "R_pitch");

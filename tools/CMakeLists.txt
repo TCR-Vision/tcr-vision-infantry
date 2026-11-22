@@ -10,6 +10,7 @@ add_library(tools OBJECT
     trajectory.cpp
     recorder.cpp
     logger.cpp
-    pid.cpp
     crc.cpp
 )
+
+target_link_libraries(tools PUBLIC fmt::fmt spdlog::spdlog nlohmann_json::nlohmann_json yaml-cpp)
