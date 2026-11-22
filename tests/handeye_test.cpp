@@ -54,7 +54,7 @@ int main(int argc, char * argv[])
   }
   while (!exiter.exit()) {
     camera.read(img, t);
-    q = gimbal.q(t - 1ms * delay);
+    q = gimbal.q(t - std::chrono::milliseconds(delay));
     solver.set_R_gimbal2world(q);
     cv::Mat result = img.clone();
     std::vector<cv::Point2f> projectedPoints = solver.world2pixel(points);
