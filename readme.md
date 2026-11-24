@@ -2,7 +2,7 @@
 
 > 基于同济大学 SuperPower 战队开源作品 **[sp_vision_25（济瞄）](https://github.com/TongjiSuperPower/sp_vision_25)** 二次开发。
 
-![步兵自瞄视觉框架](assets/readme/hero.png)
+<img width="2800" height="640" alt="步兵自瞄视觉框架" src="https://github.com/user-attachments/assets/aa6f9f95-2700-4903-9937-6bb3635ebb63" />
 
 面向 RoboMaster 步兵的自动瞄准与自动火控视觉代码。框架负责从相机取图、识别装甲板、估计整车运动状态，到规划云台轨迹并判断开火时机，最终通过串口把「期望轨迹 + 速度/加速度前馈」交给下位机执行。
 
@@ -100,7 +100,7 @@ cmake --build build -j"$(nproc)"
 
 ## 2 软件架构
 
-![软件架构总览](assets/readme/arch.png)
+<img width="2800" height="2020" alt="软件架构总览" src="https://github.com/user-attachments/assets/45a70b47-5143-41b8-a7c7-2a261f548cd2" />
 
 框架按四层解耦，应用层只负责编排，每一层都可以单独替换：
 
@@ -115,7 +115,7 @@ cmake --build build -j"$(nproc)"
 
 ### 2.1 数据流
 
-![自瞄数据流与双线程主循环](assets/readme/pipeline.png)
+<img width="2800" height="2080" alt="自瞄数据流与双线程主循环" src="https://github.com/user-attachments/assets/2ad17a67-9192-4b27-9029-7fe980e6b7b3" />
 
 `standard_mpc` 的运行结构：
 
@@ -133,7 +133,7 @@ cmake --build build -j"$(nproc)"
 
 ### 3.1 识别器
 
-![装甲板识别器](assets/readme/detector.png)
+<img width="2800" height="2000" alt="装甲板识别器" src="https://github.com/user-attachments/assets/4807aefd-9e2b-40aa-828d-65086fe1c450" />
 
 主路径基于 OpenVINO 推理的四点检测模型（YOLOv5 风格输出：`xywh + 4 keypoints + conf + color(4) + cls(9)`），后接置信度过滤、NMS、`Armor` 构建与合法性校验；随后可选用传统方法对四个角点做 PCA 二次矫正，提升 PnP 精度。
 
@@ -145,7 +145,7 @@ cmake --build build -j"$(nproc)"
 
 ### 3.3 整车估计器
 
-![整车状态估计器](assets/readme/tracker.png)
+<img width="2800" height="1800" alt="整车状态估计器" src="https://github.com/user-attachments/assets/534a91d4-3032-4cea-a773-80a0ed504599" />
 
 `Tracker` 用状态机管理目标生命周期（`lost → detecting → tracking → temp_lost`），`Target` 内部维护 11 维 EKF：
 
@@ -160,7 +160,7 @@ x = [x, vx, y, vy, z, vz, θ, ω, r, l, h]
 
 ### 3.4 轨迹规划器
 
-![轨迹规划器](assets/readme/planner.png)
+<img width="2800" height="1960" alt="轨迹规划器" src="https://github.com/user-attachments/assets/d7527ccb-5815-42e8-9dbf-2b0681cc9851" />
 
 `Planner::plan` 的流程：
 
@@ -190,7 +190,7 @@ x = [x, vx, y, vy, z, vz, θ, ω, r, l, h]
 
 ### 3.6 通信协议
 
-![串口通信协议](assets/readme/protocol.png)
+<img width="2800" height="1720" alt="串口通信协议" src="https://github.com/user-attachments/assets/f47b312e-5d6d-449b-a665-07a68dd2cabf" />
 
 视觉与下位机之间只有两种定长帧，结构体以 `__attribute__((packed))` 打包并带 CRC16：
 
@@ -278,11 +278,11 @@ x = [x, vx, y, vy, z, vz, θ, ω, r, l, h]
 
 ### 5.3 注册自启
 
-   1. 确保已安装`screen`:
+   1. 确保已安装 `screen` :
       ```
       sudo apt install screen
       ```
-   2. 创建`.desktop`文件:
+   2. 创建 `.desktop` 文件:
       ```
       mkdir ~/.config/autostart/
       touch ~/.config/autostart/sp_vision.desktop
@@ -295,7 +295,7 @@ x = [x, vx, y, vy, z, vz, θ, ω, r, l, h]
       Name=sp_vision
       ```
       注: [Exec](https://specifications.freedesktop.org/desktop-entry-spec/desktop-entry-spec-latest.html)必须为当前项目目录下autostart.sh的绝对路径.
-   4. 确保`autostart.sh`有可执行权限:
+   4. 确保 `autostart.sh` 有可执行权限:
       ```
       chmod +x autostart.sh
       ```
@@ -419,6 +419,5 @@ Hit \le \frac{L_{overlap}}{L_{overlap} + L_{dev}}
 
 ## 10 致谢
 
-本项目的架构、轨迹规划思路与大量工程实现来自同济大学 SuperPower 战队开源的步兵自瞄项目 [sp_vision_25](https://github.com/TongjiSuperPower/sp_vision_25)，其上游承接了 [sp_vision_23](https://github.com/TongjiSuperPower/sp_vision_23)、[sp_vision_24](https://github.com/TongjiSuperPower/sp_vision_24) 的积累；轨迹规划参考了 TinyMPC 与相关公开资料。感谢原作者与所有贡献者的开源分享。
+本项目的架构、轨迹规划思路与大量工程实现来自同济大学 SuperPower 战队开源的步兵自瞄项目 [sp_vision_25](https://github.com/TongjiSuperPower/sp_vision_25)，其上游承接了 [sp_vision_23](https://github.com/TongjiSuperPower/sp_vision_23)、[sp_vision_24](https://github.com/TongjiSuperPower/sp_vision_24) 的积累；轨迹规划参考了 TinyMPC 与相关公开资料。机器人视觉识别模型使用了深圳大学机器人俱乐部的开源模型[RobotDetectionMode_0526](https://github.com/broalantaps/RobotDetectionModel)。感谢原作者与所有贡献者的开源分享。
 
-本项目基于 **MIT License** 发布，原版权声明（`Copyright (c) 2025 TongjiSuperPower`）完整保留于 [LICENSE](LICENSE)，二次分发请一并保留。
