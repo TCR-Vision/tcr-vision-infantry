@@ -2,7 +2,7 @@
 
 > 基于同济大学 SuperPower 战队开源作品 **[sp_vision_25（济瞄）](https://github.com/TongjiSuperPower/sp_vision_25)** 二次开发。
 
-<!-- 图片占位：封面 · 2400×600 -->
+<img width="2400" height="600" alt="步兵自瞄视觉框架" src="https://github.com/user-attachments/assets/e142d66f-7240-4849-9a96-8b8919c09dfe" />
 
 面向 RoboMaster 步兵的自动瞄准与自动火控视觉代码。框架负责从相机取图、识别装甲板、估计整车运动状态，到规划云台轨迹并判断开火时机，最终通过串口把「期望轨迹 + 速度/加速度前馈」交给下位机执行。
 
@@ -165,7 +165,7 @@ chmod +x autostart.sh
 
 ## 2 软件架构
 
-<!-- 图片占位：软件架构总览 · 2400×2000 -->
+<img width="2400" height="2000" alt="软件架构总览" src="https://github.com/user-attachments/assets/d7709d79-5e75-42ee-83e9-87c5d0964950" />
 
 框架按四层解耦，应用层只负责编排，每一层都可以单独替换：
 
@@ -184,13 +184,13 @@ chmod +x autostart.sh
 
 ### 3.1 感知与决策链路
 
-<!-- 图片占位：感知与决策链路 · 2400×760 -->
+<img width="2400" height="760" alt="感知与决策链路" src="https://github.com/user-attachments/assets/08115752-b384-459d-a7c3-cb53e7d5947d" />
 
 自瞄链路由四段组成：装甲板识别器输出四点像素与图案类别；`Solver` 结合相机内外参、手眼矩阵与云台四元数解算世界坐标；`Tracker` / `Target` 用状态机与 11 维 EKF 估计整车运动状态；`Planner` 在此基础上推演轨迹并决策开火。
 
 ### 3.2 轨迹规划器
 
-<!-- 图片占位：轨迹规划器 · 2400×1840 -->
+<img width="2400" height="1840" alt="轨迹规划器" src="https://github.com/user-attachments/assets/05bbd8ee-215e-4dc7-bf87-26a5d5c7bdb4" />
 
 `Planner` 先把目标按子弹飞行时间预测到命中时刻，生成未来 `HORIZON = 100` 步（`DT = 10 ms`）的目标轨迹；再用 TinyMPC 在加速度约束下（`max_yaw_acc` / `max_pitch_acc`）求解云台可跟随的轨迹，取 `t + 0.5 s` 处的角度、角速度与加速度作为前馈下发；最后比较规划轨迹与目标轨迹在未来时刻的偏差，小于 `fire_thresh` 时开火。
 
