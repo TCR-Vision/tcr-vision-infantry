@@ -22,10 +22,11 @@ public:
 
   std::list<Target> track(
     std::list<Armor> & armors, std::chrono::steady_clock::time_point t,
-    bool use_enemy_color = true);
+    bool use_enemy_color = true, const Eigen::Vector3d & self_vel = Eigen::Vector3d::Zero());
 
 private:
   Solver & solver_;
+  Eigen::Vector3d self_vel_ = Eigen::Vector3d::Zero();
   Color enemy_color_;
   int min_detect_count_;
   int max_temp_lost_count_;

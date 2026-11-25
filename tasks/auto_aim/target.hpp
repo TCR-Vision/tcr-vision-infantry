@@ -39,6 +39,9 @@ public:
   void predict(double dt);
   void update(const Armor & armor);
 
+  void set_self_vel(const Eigen::Vector3d & self_vel);
+  Eigen::Vector3d relative_velocity() const;
+
   Eigen::VectorXd ekf_x() const;
   const tools::ExtendedKalmanFilter & ekf() const;
   std::vector<Eigen::Vector4d> armor_xyza_list() const;
@@ -60,6 +63,7 @@ private:
 
   tools::ExtendedKalmanFilter ekf_;
   std::chrono::steady_clock::time_point t_;
+  Eigen::Vector3d self_vel_ = Eigen::Vector3d::Zero();
 
   bool first_update_ = true; //##新增
   std::vector<double> outpost_z_offset_;  //##新增

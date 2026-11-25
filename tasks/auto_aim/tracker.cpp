@@ -25,10 +25,12 @@ Tracker::Tracker(const std::string & config_path, Solver & solver)
 std::string Tracker::state() const { return state_; }
 
 std::list<Target> Tracker::track(
-  std::list<Armor> & armors, std::chrono::steady_clock::time_point t, bool use_enemy_color)
+  std::list<Armor> & armors, std::chrono::steady_clock::time_point t, bool use_enemy_color,
+  const Eigen::Vector3d & self_vel)
 {
   auto dt = tools::delta_time(t, last_timestamp_);
   last_timestamp_ = t;
+  self_vel_ = self_vel;
 
   // 时间间隔过长，说明可能发生了相机离线
   if (state_ != "lost" && dt > 0.1) {
@@ -165,11 +167,13 @@ bool Tracker::set_target(std::list<Armor> & armors, std::chrono::steady_clock::t
     target_ = Target(armor, t, 0.2, 4, P0_dig);
   }
 
+  target_.set_self_vel(self_vel_);
   return true;
 }
 
 bool Tracker::update_target(std::list<Armor> & armors, std::chrono::steady_clock::time_point t)
 {
+  target_.set_self_vel(self_vel_);
   target_.predict(t);
 
   int found_count = 0;

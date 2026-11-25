@@ -177,6 +177,10 @@ void Target::predict(double dt)
   // 防止夹角求和出现异常值
   auto f = [&](const Eigen::VectorXd & x) -> Eigen::VectorXd {
     Eigen::VectorXd x_prior = F * x;
+    // 相对位置增量 = (绝对速度 - 自车速度) * dt
+    x_prior[0] -= self_vel_[0] * dt;
+    x_prior[2] -= self_vel_[1] * dt;
+    x_prior[4] -= self_vel_[2] * dt;
     x_prior[6] = tools::limit_rad(x_prior[6]);
     return x_prior;
   };
@@ -314,7 +318,22 @@ void Target::update_ypda(const Armor & armor, int id)
   ekf_.update(z, H, R, h, z_subtract);
 }
 
-Eigen::VectorXd Target::ekf_x() const { return ekf_.x; }
+void Target::set_self_vel(const Eigen::Vector3d & self_vel) { self_vel_ = self_vel; }
+
+Eigen::VectorXd Target::ekf_x() const
+{
+  // 内部速度是绝对量，出口补回自车速度，保持原相对语义
+  auto x = ekf_.x;
+  x[1] -= self_vel_[0];
+  x[3] -= self_vel_[1];
+  x[5] -= self_vel_[2];
+  return x;
+}
+
+Eigen::Vector3d Target::relative_velocity() const
+{
+  return Eigen::Vector3d(ekf_.x[1], ekf_.x[3], ekf_.x[5]) - self_vel_;
+}
 
 const tools::ExtendedKalmanFilter & Target::ekf() const { return ekf_; }
 

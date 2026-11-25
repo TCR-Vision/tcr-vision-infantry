@@ -23,6 +23,8 @@ struct __attribute__((packed)) GimbalToVision
   float yaw_vel;
   float pitch;
   float pitch_vel;
+  float self_vx;  // 自车速度 x [m/s]（世界系）
+  float self_vy;  // 自车速度 y [m/s]（世界系）
   float bullet_speed;
   uint16_t bullet_count;  // 子弹累计发送次数
   uint16_t crc16;
@@ -59,6 +61,8 @@ struct GimbalState
   float yaw_vel;
   float pitch;
   float pitch_vel;
+  float self_vx;  // 自车速度 x [m/s]（世界系）
+  float self_vy;  // 自车速度 y [m/s]（世界系）
   float bullet_speed;
   uint16_t bullet_count;
 };

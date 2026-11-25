@@ -110,10 +110,12 @@ int main(int argc, char * argv[])
   while (!exiter.exit()) {
     camera.read(img, t);
     auto q = gimbal.q(t);
+    auto gs = gimbal.state();
 
     solver.set_R_gimbal2world(q);
     auto armors = yolo.detect(img);
-    auto targets = tracker.track(armors, t);
+    Eigen::Vector3d self_vel{gs.self_vx, gs.self_vy, 0};
+    auto targets = tracker.track(armors, t, true, self_vel);
     if (!targets.empty())
       target_queue.push(targets.front());
     else

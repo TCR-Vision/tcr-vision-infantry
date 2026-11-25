@@ -100,7 +100,8 @@ int main(int argc, char * argv[])
     /// 自瞄
     if (mode.load() == io::GimbalMode::AUTO_AIM) {
       auto armors = yolo.detect(img);
-      auto targets = tracker.track(armors, t);
+      Eigen::Vector3d self_vel{gs.self_vx, gs.self_vy, 0};
+      auto targets = tracker.track(armors, t, true, self_vel);
       if (!targets.empty())
         target_queue.push(targets.front());
       else

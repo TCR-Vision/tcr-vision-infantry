@@ -172,6 +172,8 @@ void Gimbal::read_thread()
     state_.yaw_vel = rx_data_.yaw_vel;
     state_.pitch = rx_data_.pitch;
     state_.pitch_vel = rx_data_.pitch_vel;
+    state_.self_vx = rx_data_.self_vx;
+    state_.self_vy = rx_data_.self_vy;
     state_.bullet_speed = rx_data_.bullet_speed;
     state_.bullet_count = rx_data_.bullet_count;
 
