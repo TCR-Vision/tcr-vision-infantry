@@ -5,7 +5,7 @@
 #include <nlohmann/json.hpp>
 #include <opencv2/opencv.hpp>
 
-#include "tasks/auto_aim/aimer.hpp"
+#include "tasks/auto_aim/planner/planner.hpp"
 #include "tasks/auto_aim/solver.hpp"
 #include "tasks/auto_aim/tracker.hpp"
 #include "tasks/auto_aim/yolo.hpp"
@@ -14,6 +14,7 @@
 #include "tools/logger.hpp"
 #include "tools/math_tools.hpp"
 #include "tools/plotter.hpp"
+#include "tools/yaml.hpp"
 
 const std::string keys =
   "{help h usage ? |                   | 输出命令行参数说明 }"
@@ -46,19 +47,19 @@ int main(int argc, char * argv[])
   auto_aim::YOLO yolo(config_path);
   auto_aim::Solver solver(config_path);
   auto_aim::Tracker tracker(config_path, solver);
-  auto_aim::Aimer aimer(config_path);
+  auto_aim::Planner planner(config_path);
+  const auto yaml = tools::load(config_path);
+  const auto decision_speed = tools::read<double>(yaml, "decision_speed");
+  const auto high_speed_delay = tools::read<double>(yaml, "high_speed_delay_time");
+  const auto low_speed_delay = tools::read<double>(yaml, "low_speed_delay_time");
 
   cv::Mat img, drawing;
   auto t0 = std::chrono::steady_clock::now();
 
-  auto_aim::Target last_target;
-  io::Command last_command;
-  double last_t = -1;
-
   video.set(cv::CAP_PROP_POS_FRAMES, start_index);
   for (int i = 0; i < start_index; i++) {
     double t, w, x, y, z;
-    text >> t >> w >> x >> y >> z;
+    if (!(text >> t >> w >> x >> y >> z)) break;
   }
 
   for (int frame_count = start_index; !exiter.exit(); frame_count++) {
@@ -68,7 +69,7 @@ int main(int argc, char * argv[])
     if (img.empty()) break;
 
     double t, w, x, y, z;
-    text >> t >> w >> x >> y >> z;
+    if (!(text >> t >> w >> x >> y >> z)) break;
     auto timestamp = t0 + std::chrono::microseconds(int(t * 1e6));
 
     /// 自瞄核心逻辑
@@ -81,29 +82,32 @@ int main(int argc, char * argv[])
     auto tracker_start = std::chrono::steady_clock::now();
     auto targets = tracker.track(armors, timestamp);
 
-    auto aimer_start = std::chrono::steady_clock::now();
-    auto command = aimer.aim(targets, timestamp, 27, false);
+    auto planner_start = std::chrono::steady_clock::now();
+    // Replay follows recorded time plus configured delay. The Target overload
+    // adds flight time without compensating to the current wall clock.
+    auto_aim::Plan plan{false};
+    if (!targets.empty()) {
+      auto target = targets.front();
+      const auto delay = std::abs(target.ekf_x()[7]) > decision_speed
+                           ? high_speed_delay : low_speed_delay;
+      target.predict(timestamp + std::chrono::microseconds(int(delay * 1e6)));
+      plan = planner.plan(target, 27);
+    }
 
-    if (
-      !targets.empty() && aimer.debug_aim_point.valid &&
-      std::abs(command.yaw - last_command.yaw) * 57.3 < 2)
-      command.shoot = true;
-
-    if (command.control) last_command = command;
     /// 调试输出
 
     auto finish = std::chrono::steady_clock::now();
     tools::logger()->info(
-      "[{}] yolo: {:.1f}ms, tracker: {:.1f}ms, aimer: {:.1f}ms", frame_count,
+      "[{}] yolo: {:.1f}ms, tracker: {:.1f}ms, planner: {:.1f}ms", frame_count,
       tools::delta_time(tracker_start, yolo_start) * 1e3,
-      tools::delta_time(aimer_start, tracker_start) * 1e3,
-      tools::delta_time(finish, aimer_start) * 1e3);
+      tools::delta_time(planner_start, tracker_start) * 1e3,
+      tools::delta_time(finish, planner_start) * 1e3);
 
     tools::draw_text(
       img,
       fmt::format(
-        "command is {},{:.2f},{:.2f},shoot:{}", command.control, command.yaw * 57.3,
-        command.pitch * 57.3, command.shoot),
+        "command is {},{:.2f},{:.2f},shoot:{}", plan.control, plan.yaw * 57.3,
+        plan.pitch * 57.3, plan.fire),
       {10, 60}, {154, 50, 205});
 
     Eigen::Quaternion gimbal_q = {w, x, y, z};
@@ -130,17 +134,11 @@ int main(int argc, char * argv[])
     Eigen::Quaternion q{w, x, y, z};
     auto yaw = tools::eulers(q, 2, 1, 0)[0];
     data["gimbal_yaw"] = yaw * 57.3;
-    data["cmd_yaw"] = command.yaw * 57.3;
-    data["shoot"] = command.shoot;
+    data["cmd_yaw"] = plan.yaw * 57.3;
+    data["shoot"] = plan.fire;
 
     if (!targets.empty()) {
       auto target = targets.front();
-
-      if (last_t == -1) {
-        last_target = target;
-        last_t = t;
-        continue;
-      }
 
       std::vector<Eigen::Vector4d> armor_xyza_list;
 
@@ -152,12 +150,13 @@ int main(int argc, char * argv[])
         tools::draw_points(img, image_points, {0, 255, 0});
       }
 
-      // aimer瞄准位置
-      auto aim_point = aimer.debug_aim_point;
-      Eigen::Vector4d aim_xyza = aim_point.xyza;
-      auto image_points =
-        solver.reproject_armor(aim_xyza.head(3), aim_xyza[3], target.armor_type, target.name);
-      if (aim_point.valid) tools::draw_points(img, image_points, {0, 0, 255});
+      // Planner debug pose is a trajectory sample, not the final output pose.
+      if (plan.control) {
+        const auto & aim_xyza = planner.debug_xyza;
+        auto image_points = solver.reproject_armor(
+          aim_xyza.head(3), aim_xyza[3], target.armor_type, target.name);
+        tools::draw_points(img, image_points, {0, 0, 255});
+      }
 
       // 观测器内部数据
       Eigen::VectorXd x = target.ekf_x();

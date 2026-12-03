@@ -9,7 +9,6 @@ add_library(auto_aim OBJECT
     classifier.cpp
     detector.cpp
     solver.cpp
-    aimer.cpp
     target.cpp
     tracker.cpp
     yolo.cpp
