@@ -66,9 +66,10 @@ sudo apt install -y \
 
 另外需要：
 
-- **OpenVINO**：`CMakeLists.txt` 中写死了 `OpenVINO_DIR=/opt/intel/openvino_2024.6.0/runtime/cmake/`，安装路径不同请自行修改。
+- **OpenVINO**：默认兼容 `/opt/intel/openvino_2024.6.0/runtime/cmake/`，其他安装路径通过 CMake 的 `OpenVINO_DIR` 指定。
 - **海康相机 SDK**：仓库已内置头文件与 `amd64` / `arm64` 预编译库（`io/hikrobot/`，CMake 按架构自动链接）；系统侧需保证 USB 相机可被当前用户访问（必要时按海康文档安装 udev 规则）。换成其它相机时，只需在 `io/camera.cpp` 的工厂分支中增加实现。
-- **模型资产**：`assets/0526.onnx`（四点检测）、`assets/tiny_resnet.onnx`（图案分类）、`assets/yolo11_buff_int8.xml/.bin`（能量机关）。
+- **模型资产**：`assets/0526.onnx`（四点检测）、`assets/tiny_resnet.onnx`（图案分类）、`assets/zju_buff.onnx`（浙大打符九关键点模型）。旧 YOLO11 打符模型不用于当前运行链路。
+- **编译器**：主工程为 C++17，浙大算法库内部使用 C++20，需 GCC 10 或以上等支持 C++20 的编译器。
 
 ### 1.3 编译
 
@@ -76,6 +77,8 @@ sudo apt install -y \
 cmake -B build
 cmake --build build -j"$(nproc)"
 ```
+
+OpenVINO 安装在其他位置时，可通过 `cmake -B build -DOpenVINO_DIR=/实际路径/runtime/cmake` 指定。
 
 ### 1.4 demo测试
    ```bash
@@ -198,14 +201,108 @@ chmod +x autostart.sh
 
 ### 3.3 打符（auto_buff）
 
-打符与自瞄共用同一条串口与同一套规划输出：
+`standard_mpc`、`auto_buff_debug_mpc` 和 `auto_buff_test` 统一使用浙大完整打符链路，由 `auto_buff::ZjuSystem` 对接本工程的标定、IMU、弹道与串口：
 
-1. `Buff_Detector`（YOLO11 INT8）检测能量机关扇叶；
-2. `Buff_Solver` 用 `solvePnP`（IPPE）解算扇叶位姿，再经相机 → 云台 → 世界系的坐标变换得到扇叶三维坐标；
-3. `SmallTarget` / `BigTarget` 分别用 EKF 预测，大符额外用 RANSAC 正弦拟合转速，`Voter` 判断旋转方向；
-4. `Aimer::mpc_aim` 做预测时间补偿并调用 MPC 生成轨迹，最终由 `Gimbal::send` 下发。
+1. `BuffDetector` 用 OpenVINO CPU 推理九关键点 ONNX 模型，无需 TensorRT/CUDA；
+2. `BuffSelector` 筛选指定颜色的未激活扇叶，`BuffPnPSolver` 使用 IPPE 并处理双解；
+3. 位姿经过相机 → 云台 → 世界坐标变换，再进入固定符平面坐标系，消除云台运动的影响；
+4. `BuffTracker` 跟踪大小符，大符用 RANSAC 拟合正弦角速度，`BuffPredictor` 积分预测未来位置；
+5. 迭代补偿处理延迟和弹丸飞行时间，输出 `auto_aim::Plan`，携带角度及差分速度、加速度前馈，经现有 SP 串口发送。打符沿用原控制接口，不经过自瞄 TinyMPC 求解器。
+
+只有跟踪状态为 `TRACKING`、当前帧有有效观测、弹道解算成功、云台对准且发弹间隔到期时才允许开火；大符还要求 RANSAC 模型拟合成功。切换模式、时间戳回退或连续帧间隔超过 0.5 秒会重置跟踪，实车模式中超过 0.5 秒的过期图像不下发控制。主程序进入打符模式时才初始化打符系统，自瞄启动无需读取打符模型与跟踪配置。
+
+配置见 `configs/standard3.yaml` 的“浙大打符完整链路”，跟踪参数见 `configs/zju_buff/tracker/tracker.yaml`。`buff_color` 明确指定要打的能量机关颜色，当前为 `blue`；`buff_yaw_offset` / `buff_pitch_offset` 单位为度，`predict_time` / `fire_gap_time` 单位为秒，`buff_fire_tolerance` 单位为度。请按实车颜色与标定调整。
+
+```bash
+# 实车调试：默认跟随电控，可用 --mode=small 或 --mode=big 强制模式
+./build/auto_buff_debug_mpc configs/standard3.yaml
+# 离线回放：输入路径不带 .avi/.txt 后缀，需配套录制数据
+./build/auto_buff_test records/buff --mode=big --config-path=configs/standard3.yaml
+# 无窗口回放，也可指定 --start-index / --end-index
+./build/auto_buff_test records/buff --mode=small --no-gui=true
+# 无硬件集成测试：含真实模型推理、合成 PnP/IMU 和大小符运动轨迹
+ctest --test-dir build --output-on-failure
+```
+
+算法源码和许可证在 `tasks/auto_buff/zju/`，来源与适配说明见该目录的 `README.md`。模型与配置均在本仓库内，运行不依赖工程外的“浙大”目录。原 `buff_*` / `yolo11_buff` 类保留兼容，但上述三个入口均已切换为新实现。
 
 ---
+
+大符速度与火控比较可加载 `zju_buff_layout.xml`，在 PlotJuggler 的 UDP Server 中接收本机 `9870` 端口的 JSON。
+`standard_mpc` 的打符分支、`auto_buff_debug_mpc` 和 `auto_buff_test` 均发送以下诊断字段：
+
+| 字段 | 含义 |
+| --- | --- |
+| `speed_observed` | 相邻有效观测的角差 / 时间差，处理 ±π 跨越，单位 rad/s |
+| `speed_fitted` | RANSAC 模型在同一观测时间段的平均角速度，单位 rad/s，用于与差分观测对齐 |
+| `speed_error` | `speed_observed - speed_fitted`，单位 rad/s |
+| `speed_mae` / `speed_rmse` | 本次连续跟踪期间有效比较样本的平均绝对误差 / 均方根误差，单位 rad/s |
+| `speed_samples` | 纳入统计的有效比较样本数 |
+| `fit_ready` / `speed_compare_valid` | 模型是否已拟合成功 / 本帧是否可比较；比较时查看两者为 1 的区段 |
+| `speed_sample_accepted` | 观测样本是否通过转速上限并被送入 RANSAC；超速异常观测保留显示及误差统计，便于发现离群点 |
+
+原 `speed` 字段保留原有行为：大符拟合成功后是当前时刻的瞬时拟合速度，拟合前是差分速度；小符是卡尔曼速度。
+切叶、奇异位置、缺少差分所需的前帧或丢失目标时，不发送有效的观测/比较数值（JSON 中为 `null`），避免把缺测画成零速度。
+误差统计在模式切换、跟踪重置或完全丢失后清零。`b` 为正弦模型常数项，现也随 `a`、`w`、`phi` 一同发送。
+
+这些误差衡量拟合与带噪观测的一致性；当前样本可能参与模型拟合，因此不能据此给出绝对准确率。
+测量真实精度需使用编码器等独立真值；验证预测能力可用未参与拟合的后续帧，并检查实际打击提前量下的角度/位置误差。
+
+布局默认打开 `Fire` 页签，火控字段与装甲板调试约定一致：
+
+| 字段 | 含义 |
+| --- | --- |
+| `fire` | 本帧下发的开火请求，数值 0/1；未控制云台时为 0 |
+| `fired` | 电控 `bullet_count` 相比上一反馈增加的事件，数值 0/1；第一帧只建立基准，支持 16 位计数回绕并排除计数复位造成的假事件 |
+| `control` | 本帧是否控制云台，数值 0/1 |
+| `fired_available` | 是否有电控弹数反馈；实车为 1，当前回放格式没有弹数反馈，因此为 0 且 `fired=null` |
+| `gimbal_yaw` / `gimbal_pitch` | 电控反馈角度，rad；`Aim` 页中与 `plan_yaw` / `plan_pitch` 叠加显示 |
+| `yaw_error` / `pitch_error` | 控制有效时，指令角度与反馈角度的差值，rad |
+| `bullet_count` / `bullet_speed` | 电控累计发弹数 / 弹速（m/s） |
+
+`fire=1` 表示请求，不代表已经发弹；是否收到弹数递增反馈应查看 `fired`。
+实车程序遇到空帧、切换模式或退出时会发送停止指令并输出 `fire=0`。
+离线回放的冷却间隔按录制时间推进；当前 avi/txt 格式只记录时间戳和四元数，没有电控 yaw/pitch、弹速和弹数，
+所以回放中的开火判断基于传入的仿真状态（默认 yaw/pitch 为 0），不能还原当时的实际开火事件。
+
+本次代码审查修复了 RANSAC 历史内点评分导致滑窗模型停止更新、数据间断后旧模型未清除、
+奇异位置差分基准被重新启用、离线开火间隔误用电脑时间、大符未拟合成功仍可能开火，以及模式切换后旧自瞄规划可能下发等问题。
+主程序的串口输出统一用互斥锁保护，规划线程异常会发送停止指令并以错误状态退出。
+编译及集成测试已通过；本地 UDP 验证捕获 201 条合成数据，含三次间隔 0.7 秒的开火请求及独立模拟弹数反馈。
+验证记录在 `build/buff_fire_review.json`，曲线数据在 `build/buff_fire_trace.csv`；本机未安装 PlotJuggler，未进行界面或硬件实测。
+
+```bash
+# 用合成轨迹向 PlotJuggler 发送含 fire=1 的数据，无需相机或串口。
+# fired 在这个测试中来自模拟弹数反馈。
+./build/zju_buff_integration_test configs/standard3.yaml --emit-telemetry
+```
+
+### 3.4 深大模型库（下载与验证）
+
+[SZURPVision/26_NNDeployment_Lib_and_Detection_Models](https://github.com/SZURPVision/26_NNDeployment_Lib_and_Detection_Models)
+已独立克隆到 `assets/26_NNDeployment_Lib_and_Detection_Models/`，模型文件在其 `所有模型/` 目录。
+检出的版本为 `ccb5dfe09696edeea445ffb8f99adaa7c383ec3a`。采用按需克隆，只检出模型、源码、说明和示例图片，排除了所有视频素材。
+该独立 checkout 已由主工程 `.gitignore` 排除，其他机器可按以下步骤获取：
+
+```bash
+git clone --depth 1 --filter=blob:none --no-checkout \
+  https://github.com/SZURPVision/26_NNDeployment_Lib_and_Detection_Models.git \
+  assets/26_NNDeployment_Lib_and_Detection_Models
+git -C assets/26_NNDeployment_Lib_and_Detection_Models sparse-checkout set --no-cone \
+  '/.gitignore' '/CMakeLists.txt' '/LICENSE' '/README.md' '/src/' '/所有模型/' '/resource/images/'
+git -C assets/26_NNDeployment_Lib_and_Detection_Models checkout main
+```
+
+2026-12-05 本机使用 OpenVINO 2024.6.0、OpenCV 4.10.0、CPU 验证结果：
+
+| 模型 | 推理与解码检查 | 与当前工程的兼容性 |
+| --- | --- | --- |
+| Infantry V5 | OpenVINO IR 加载、推理通过；本地录像抽帧检出目标；现有 `YOLOV5` 类在开启及关闭传统角点细化时均通过检查 | 输入 `[1,3,640,640]`、输出 `[1,25200,22]`，可由当前 V5 检测接口读取 |
+| Infantry V8 | OpenVINO IR 与 ONNX 均加载、推理通过；上游部署库在本地录像抽帧上检出目标，四关键点有效 | 输入 `[1,3,480,640]`、输出 `[1,21,6300]`，需适配预处理和解码 |
+| Rune V8 | OpenVINO IR 与 ONNX 均加载、推理通过，输出有限值；两张上游带标注的展示图片在 0.5 阈值下均无检出，尚未确认检测效果 | 输出 `[1,18,6300]`，是五关键点、三类别协议，不能直接接到浙大九关键点、颜色与激活状态组合分类协议 |
+
+V5、V8 使用上游部署库时，空白图返回空结果，空输入会被拒绝。验证记录在本地 `build/szurpv_validation/report.json`，预览图片也在该目录。
+这次仅下载与检查，`configs/standard3.yaml` 中当前自瞄和打符的模型路径均未改动；上述小样本检查不代表实车识别精度或稳定性验证。
 
 ## 4 标定
 
@@ -234,6 +331,7 @@ chmod +x autostart.sh
 | `auto_buff_debug_mpc` | 打符实车调试 |
 | `auto_aim_test` | 回放录制视频，验证识别/估计/瞄准链路（决策使用 `Aimer`，无需硬件） |
 | `auto_buff_test` | 回放打符视频 |
+| `zju_buff_integration_test` | 无硬件验证浙大打符模型、位姿变换、跟踪与预测 |
 | `detector_video_test` | 仅识别器（视频输入） |
 | `camera_test` / `camera_detect_test` | 相机取流测试 / 相机 + 识别器 |
 | `gimbal_test` | 云台串口通信测试 |

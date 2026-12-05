@@ -13,3 +13,6 @@ testvideos/
 watchdog.sh
 records_24/
 records_25/
+
+# 独立克隆的第三方模型库
+/assets/26_NNDeployment_Lib_and_Detection_Models/

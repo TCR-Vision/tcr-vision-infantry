@@ -83,3 +83,13 @@ model: "assets/yolo11_buff_int8.xml"
 #####-----buff_aimer参数-----#####
 fire_gap_time: 0.700   # s
 predict_time: 0.120     # s
+
+#####-----浙大打符完整链路-----#####
+zju_model: assets/zju_buff.onnx
+zju_tracker_config: configs/zju_buff/tracker/tracker.yaml
+zju_confidence: 0.5
+zju_nms: 0.45
+buff_color: blue # 我方颜色：打符选择我方未激活扇叶
+buff_yaw_offset: -0.2 # degree
+buff_pitch_offset: 0.75 # degree
+buff_fire_tolerance: 1.0 # degree；达到跟踪状态且云台对准后才允许开火
